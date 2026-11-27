@@ -1,0 +1,103 @@
+<!-- Arquivo: /var/ossec/etc/rules/100200-web_network_filters.xml -->
+<!-- Descricao: Filtros customizados de seguranca Web e anomalias HTTP -->
+
+<group name="web,custom_web_net,">
+
+  <!-- ========================================================= -->
+  <!-- 1. RECONHECIMENTO E EXPOSICAO DE ARQUIVOS SENSIVEIS       -->
+  <!-- ========================================================= -->
+  <rule id="100200" level="7">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)(\.env|\.git/config|wp-config\.php|phpinfo\.php|/etc/passwd|\.(sql|bak|old|tar\.gz|zip)$)</url>
+    <description>Web Recon: Tentativa de acesso a arquivo sensivel ou backup ($(url))</description>
+    <mitre>
+      <id>T1595.003</id>
+    </mitre>
+    <group>web_recon,sensitive_files,</group>
+  </rule>
+
+  <rule id="100201" level="11" frequency="5" timeframe="60">
+    <if_matched_sid>100200</if_matched_sid>
+    <same_source_ip />
+    <description>Web Attack: Multiplas tentativas de acesso a arquivos sensiveis pela mesma origem</description>
+    <mitre>
+      <id>T1595.003</id>
+    </mitre>
+    <group>web_recon,high_severity_zabbix,</group>
+  </rule>
+
+  <!-- ========================================================= -->
+  <!-- 2. TENTATIVAS DE EXPLORACAO WEB (OWASP)                   -->
+  <!-- ========================================================= -->
+  <rule id="100202" level="10">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)(union(\+|%20)+select|sleep\(|benchmark\(|information_schema|('|\x27)(\+|%20)*or(\+|%20)*1=1)</url>
+    <description>Web Attack: Possivel tentativa de SQL Injection detectada na URL</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web_attack,sqli,high_severity_zabbix,</group>
+  </rule>
+
+  <rule id="100203" level="10">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)(\.\./|\.\.\\|%2e%2e%2f|%2e%2e/)</url>
+    <description>Web Attack: Tentativa de Path Traversal / LFI detectada</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web_attack,path_traversal,high_severity_zabbix,</group>
+  </rule>
+
+  <rule id="100204" level="9">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)(&lt;script|%3cscript|javascript:|onerror=|onload=)</url>
+    <description>Web Attack: Possivel tentativa de Cross-Site Scripting (XSS) na URL</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web_attack,xss,</group>
+  </rule>
+
+  <!-- ========================================================= -->
+  <!-- 3. SCANNERS AUTOMATIZADOS E FUZZING DE REDE               -->
+  <!-- ========================================================= -->
+  <rule id="100205" level="10">
+    <if_sid>31100,31101,31108</if_sid>
+    <match type="pcre2">(?i)(sqlmap|nikto|gobuster|ffuf|nuclei|wpscan|dirbuster|masscan|acunetix)</match>
+    <description>Web Scan: Ferramenta automatizada de varredura identificada no User-Agent</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>web_scan,high_severity_zabbix,</group>
+  </rule>
+
+  <rule id="100206" level="11" frequency="15" timeframe="30">
+    <if_matched_sid>31101</if_matched_sid>
+    <same_source_ip />
+    <description>Web Fuzzing: Rajada de erros 4xx vindos do mesmo IP (possivel enumeracao de diretorios)</description>
+    <mitre>
+      <id>T1595.003</id>
+    </mitre>
+    <group>web_fuzzing,high_severity_zabbix,</group>
+  </rule>
+
+  <!-- ========================================================= -->
+  <!-- 4. ANOMALIA DE DISPONIBILIDADE (GANCHO PARA ZABBIX/NOC)   -->
+  <!-- ========================================================= -->
+  <rule id="100207" level="6">
+    <if_sid>31120,31122</if_sid>
+    <description>Web Error: Erro interno 5xx retornado pela aplicacao web</description>
+    <group>web_5xx_monitor,</group>
+  </rule>
+
+  <rule id="100208" level="11" frequency="10" timeframe="60">
+    <if_matched_sid>100207</if_matched_sid>
+    <description>Web Availability: Pico de erros HTTP 5xx em 60s (falha de backend ou possivel DoS)</description>
+    <mitre>
+      <id>T1499</id>
+    </mitre>
+    <group>web_availability,high_severity_zabbix,</group>
+  </rule>
+
+</group>
