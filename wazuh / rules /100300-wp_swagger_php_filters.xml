@@ -1,0 +1,120 @@
+<!-- Arquivo: /var/ossec/etc/rules/100300-wp_swagger_php_filters.xml -->
+<!-- Descricao: Filtros customizados para ambientes WordPress, Swagger (OpenAPI) e PHP -->
+
+<group name="web,custom_stack_sec,">
+
+  <!-- ========================================================= -->
+  <!-- 1. WORDPRESS (LOGIN, XML-RPC, ENUMERACAO E WEBSHELL)      -->
+  <!-- ========================================================= -->
+  <rule id="100300" level="5">
+    <if_sid>31100,31101,31108</if_sid>
+    <match type="pcre2">POST\s+/wp-login\.php</match>
+    <description>WordPress: Tentativa de autenticacao via POST em wp-login.php</description>
+    <group>wordpress,wp_auth,</group>
+  </rule>
+
+  <rule id="100301" level="11" frequency="8" timeframe="60">
+    <if_matched_sid>100300</if_matched_sid>
+    <same_source_ip />
+    <description>WordPress Attack: Possivel forca bruta em wp-login.php (8+ tentativas em 60s)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>wordpress,brute_force,high_severity_zabbix,</group>
+  </rule>
+
+  <rule id="100302" level="7">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)/xmlrpc\.php</url>
+    <description>WordPress: Acesso detectado ao endpoint xmlrpc.php</description>
+    <group>wordpress,wp_xmlrpc,</group>
+  </rule>
+
+  <rule id="100303" level="11" frequency="5" timeframe="60">
+    <if_matched_sid>100302</if_matched_sid>
+    <same_source_ip />
+    <description>WordPress Attack: Abuso ou amplificacao em xmlrpc.php pela mesma origem</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1499</id>
+    </mitre>
+    <group>wordpress,wp_xmlrpc,high_severity_zabbix,</group>
+  </rule>
+
+  <rule id="100304" level="8">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)(\?author=\d+|/wp-json/wp/v2/users)</url>
+    <description>WordPress Recon: Tentativa de enumeracao de usuarios ($(url))</description>
+    <mitre>
+      <id>T1589</id>
+    </mitre>
+    <group>wordpress,web_recon,</group>
+  </rule>
+
+  <rule id="100305" level="12">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)/wp-content/uploads/.*\.php</url>
+    <description>WordPress Critical: Tentativa de acesso a arquivo PHP dentro de wp-content/uploads (possivel Webshell)</description>
+    <mitre>
+      <id>T1505.003</id>
+    </mitre>
+    <group>wordpress,webshell,high_severity_zabbix,</group>
+  </rule>
+
+  <!-- ========================================================= -->
+  <!-- 2. SWAGGER / OPENAPI (EXPOSICAO E VARREDURA DE API)       -->
+  <!-- ========================================================= -->
+  <rule id="100310" level="6">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)(/swagger(-ui)?(\.html)?|/v[1-3]/api-docs|/openapi\.(json|yaml)|/swagger\.(json|yaml)|/api/docs)</url>
+    <description>Swagger Recon: Acesso a endpoint de documentacao de API ($(url))</description>
+    <mitre>
+      <id>T1595.003</id>
+    </mitre>
+    <group>swagger,api_recon,</group>
+  </rule>
+
+  <rule id="100311" level="10" frequency="6" timeframe="60">
+    <if_matched_sid>100310</if_matched_sid>
+    <same_source_ip />
+    <description>Swagger Attack: Varredura automatizada de endpoints de documentacao de API</description>
+    <mitre>
+      <id>T1595.003</id>
+    </mitre>
+    <group>swagger,api_scan,high_severity_zabbix,</group>
+  </rule>
+
+  <!-- ========================================================= -->
+  <!-- 3. PHP (WRAPPERS LFI, ARQUIVOS EXPOSTOS E RCE)            -->
+  <!-- ========================================================= -->
+  <rule id="100320" level="11">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)(php://(filter|input|memory)|expect://|zip://|phar://)</url>
+    <description>PHP Attack: Tentativa de exploracao via PHP Stream Wrapper / LFI</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>php,lfi,high_severity_zabbix,</group>
+  </rule>
+
+  <rule id="100321" level="8">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)(phpinfo\.php|phpmyadmin|adminer\.php|composer\.(json|lock)|\.php(\.bak|\.old|\.swp|~)$)</url>
+    <description>PHP Recon: Busca por paineis de debug, dependencias ou backups PHP ($(url))</description>
+    <mitre>
+      <id>T1595.003</id>
+    </mitre>
+    <group>php,web_recon,</group>
+  </rule>
+
+  <rule id="100322" level="12">
+    <if_sid>31100,31101,31108</if_sid>
+    <url type="pcre2">(?i)(eval|system|passthru|shell_exec|base64_decode|assert)\(</url>
+    <description>PHP Critical: Possivel tentativa de Remote Code Execution (RCE) via parametro URL</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>php,rce,high_severity_zabbix,</group>
+  </rule>
+
+</group>
